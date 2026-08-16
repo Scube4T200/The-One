@@ -11,7 +11,7 @@ const AVATAR_COLORS = ['#FF0055', '#00FFCC', '#FFCC00', '#bd00ff', '#ec4899', '#
 const rooms = new Map();
 
 function generateRoomCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Exclude I and O
+  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // Exclude ambiguous chars (0, 1, I, O)
   let code;
   do {
     code = '';
@@ -31,6 +31,10 @@ function createRoom(hostId, hostName) {
     maxPlayers: 8,
     currentRound: 1,
     totalRounds: 3,
+    settings: {
+      votingTime: 30,
+      totalRounds: 3
+    },
     askerIndex: 0,
     askerId: null,
     currentQuestion: null,
@@ -121,6 +125,29 @@ function getRoomByPlayerId(playerId) {
   return null;
 }
 
+function updateSettings(roomCode, playerId, newSettings) {
+  const room = getRoom(roomCode);
+  if (!room) return { error: 'Room not found' };
+  if (room.hostId !== playerId) return { error: 'Only the host can update game settings' };
+  if (room.phase !== PHASES.LOBBY) return { error: 'Settings can only be changed in the lobby' };
+
+  const validVotingTimes = [15, 30, 60];
+  const validTotalRounds = [1, 3, 5];
+
+  const votingTime = validVotingTimes.includes(Number(newSettings?.votingTime))
+    ? Number(newSettings.votingTime)
+    : (room.settings?.votingTime || 30);
+
+  const totalRounds = validTotalRounds.includes(Number(newSettings?.totalRounds))
+    ? Number(newSettings.totalRounds)
+    : (room.settings?.totalRounds || 3);
+
+  room.settings = { votingTime, totalRounds };
+  room.totalRounds = totalRounds;
+
+  return { room, settings: room.settings };
+}
+
 function startGame(roomCode, playerId) {
   const room = getRoom(roomCode);
   if (!room) return { error: 'Room not found' };
@@ -130,10 +157,10 @@ function startGame(roomCode, playerId) {
     return { error: 'Game already in progress' };
   }
 
-  // Reset scores and set rounds
+  // Reset scores and set rounds based on settings
   room.players.forEach(p => { p.score = 0; });
   room.currentRound = 1;
-  room.totalRounds = Math.max(3, room.players.length);
+  room.totalRounds = room.settings?.totalRounds || 3;
   room.askerIndex = 0;
   room.askerId = room.players[0].id;
   room.currentQuestion = null;
@@ -300,5 +327,6 @@ module.exports = {
   submitQuestion,
   submitVote,
   nextRound,
-  playAgain
+  playAgain,
+  updateSettings
 };

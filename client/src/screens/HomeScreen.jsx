@@ -11,7 +11,7 @@ export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
   const handlePaste = (e) => {
     e.preventDefault();
     const pastedText = e.clipboardData.getData('text') || '';
-    const cleanVal = pastedText.toUpperCase().replace(/[^A-Z]/g, '');
+    const cleanVal = pastedText.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!cleanVal) return;
 
     const chars = cleanVal.slice(0, 5).split('');
@@ -29,7 +29,7 @@ export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
   };
 
   const handleDigitChange = (index, value) => {
-    const cleanVal = value.toUpperCase().replace(/[^A-Z]/g, '');
+    const cleanVal = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     
     // In case paste was captured by onChange
     if (cleanVal.length > 1) {

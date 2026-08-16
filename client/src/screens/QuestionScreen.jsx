@@ -2,23 +2,23 @@ import { useState } from 'react';
 import TopAppBar from '../components/TopAppBar.jsx';
 
 const SAMPLE_QUESTIONS = [
-  'Who is most likely to sleep through a final exam?',
-  'Who always carries the team in a group project?',
-  'Who survives entirely on instant ramen noodles?',
-  'Who is most likely to show up late to a 9 AM class?',
-  'Who has the worst attendance record?',
-  'Who pulls an all-nighter before every assignment deadline?',
-  'Who spends more on iced coffee and energy drinks than textbooks?',
-  'Who is most likely to forget which classroom the lecture is in?',
-  'Who would raise their hand and ask a question right as class is about to end?',
-  'Who is most likely to change their major 3 times before graduating?'
+  'The one who is most likely to sleep through an exam',
+  'The one who always carries the group project',
+  'The one who survives exclusively on caffeine and instant noodles',
+  'The one who is always 20 minutes late to a 9 AM',
+  'The one with the most unhinged sleep schedule',
+  'The one who causes the most chaos in the group chat',
+  'The one who starts studying 2 hours before the final',
+  'The one who spends their entire food budget on iced coffee',
+  'The one who asks the professor a question at 4:59 PM',
+  'The one who has changed their major 3 times'
 ];
 
 export default function QuestionScreen({ room, playerId, onLeave, onSubmitQuestion }) {
   const isAsker = room.askerId === playerId;
   const askerName = room.askerName || 'Someone';
 
-  const [questionText, setQuestionText] = useState('');
+  const [questionText, setQuestionText] = useState('The one who ');
   const [trait, setTrait] = useState('POSITIVE');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -29,12 +29,19 @@ export default function QuestionScreen({ room, playerId, onLeave, onSubmitQuesti
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!questionText.trim()) {
-      setErrorMsg('Please write a question first!');
+    let cleaned = questionText.trim();
+    if (!cleaned || cleaned.toLowerCase() === 'the one' || cleaned.toLowerCase() === 'the one who') {
+      setErrorMsg('Please finish writing your question first!');
       setTimeout(() => setErrorMsg(''), 3000);
       return;
     }
-    onSubmitQuestion(questionText.trim(), trait);
+
+    // Ensure it starts with "The one "
+    if (!/^the\s+one\b/i.test(cleaned)) {
+      cleaned = `The one ${cleaned}`;
+    }
+
+    onSubmitQuestion(cleaned, trait);
   };
 
   return (
@@ -61,7 +68,7 @@ export default function QuestionScreen({ room, playerId, onLeave, onSubmitQuesti
                 YOUR TURN
               </h1>
               <p className="text-sm font-medium text-[#d4c0d7] mt-3">
-                Draft the perfect question to divide the room.
+                Draft the prompt to identify <em>"The One"</em> in the room.
               </p>
             </header>
 
@@ -74,27 +81,31 @@ export default function QuestionScreen({ room, playerId, onLeave, onSubmitQuesti
             <form onSubmit={handleSubmit} className="w-full flex flex-col gap-5 mt-2">
               {/* Question Textarea */}
               <div className="w-full relative">
-                <div className="flex justify-between items-center mb-1">
-                  <label className="text-xs font-mono font-bold text-[#00eefc] uppercase tracking-wider" htmlFor="question-input">
-                    THE QUESTION
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="text-xs font-mono font-bold text-[#00eefc] uppercase tracking-wider flex items-center gap-1.5" htmlFor="question-input">
+                    <span className="material-symbols-outlined text-sm">edit_note</span>
+                    THE PROMPT
                   </label>
                   <button
                     type="button"
                     onClick={handleRandomize}
-                    className="text-xs font-mono text-[#ffb1c3] hover:text-[#e7006e] underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-mono text-[#ffb1c3] hover:text-[#e7006e] underline flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <span className="material-symbols-outlined text-sm">casino</span>
                     Random Idea
                   </button>
                 </div>
-                <textarea
-                  id="question-input"
-                  rows={3}
-                  value={questionText}
-                  onChange={(e) => setQuestionText(e.target.value)}
-                  placeholder="Who is most likely to sleep through a final exam?"
-                  className="w-full bg-[#131b2e] text-[#dae2fd] font-bold text-lg rounded-xl p-4 border-4 border-[#2d3449] focus:border-[#00eefc] focus:outline-none focus:shadow-[0_0_15px_rgba(0,238,252,0.3)] resize-none transition-colors shadow-inner placeholder:text-[#514255] placeholder:font-normal"
-                />
+
+                <div className="relative">
+                  <textarea
+                    id="question-input"
+                    rows={3}
+                    value={questionText}
+                    onChange={(e) => setQuestionText(e.target.value)}
+                    placeholder="The one who is most likely to sleep through an exam"
+                    className="w-full bg-[#131b2e] text-[#dae2fd] font-bold text-lg rounded-xl p-4 border-4 border-[#2d3449] focus:border-[#00eefc] focus:outline-none focus:shadow-[0_0_15px_rgba(0,238,252,0.3)] resize-none transition-colors shadow-inner placeholder:text-[#514255] placeholder:font-normal font-sans leading-relaxed"
+                  />
+                </div>
               </div>
 
               {/* Trait Classification */}

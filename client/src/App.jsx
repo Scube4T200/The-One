@@ -29,14 +29,27 @@ export default function App() {
       setTimeout(() => setError(null), 4500);
     };
 
+    const onSettingsUpdated = (settings) => {
+      setRoomData((prev) => {
+        if (!prev) return null;
+        return {
+          ...prev,
+          settings,
+          totalRounds: settings?.totalRounds || prev.totalRounds
+        };
+      });
+    };
+
     socket.on('room:updated', onRoomUpdated);
     socket.on('room:left', onRoomLeft);
     socket.on('room:error', onRoomError);
+    socket.on('settings_updated', onSettingsUpdated);
 
     return () => {
       socket.off('room:updated', onRoomUpdated);
       socket.off('room:left', onRoomLeft);
       socket.off('room:error', onRoomError);
+      socket.off('settings_updated', onSettingsUpdated);
     };
   }, [socket]);
 
@@ -49,6 +62,18 @@ export default function App() {
     if (!socket || !isConnected) return;
     socket.emit('room:join', { roomCode: roomCode.toUpperCase(), playerName });
   }, [socket, isConnected]);
+
+  const handleUpdateSettings = useCallback((settings) => {
+    if (!socket || !isConnected || !roomData) return;
+    socket.emit('room:update_settings', {
+      roomCode: roomData.code,
+      settings
+    });
+    socket.emit('update_settings', {
+      roomCode: roomData.code,
+      settings
+    });
+  }, [socket, isConnected, roomData]);
 
   const handleLeaveRoom = useCallback(() => {
     if (!socket || !isConnected) return;
@@ -123,6 +148,7 @@ export default function App() {
           playerId={socket?.id}
           onLeave={handleLeaveRoom}
           onStartGame={handleStartGame}
+          onUpdateSettings={handleUpdateSettings}
         />
       )}
 

@@ -7,7 +7,8 @@ const {
   submitQuestion,
   submitVote,
   nextRound,
-  playAgain
+  playAgain,
+  updateSettings
 } = require('../state');
 
 function sanitizeRoom(room) {
@@ -19,7 +20,11 @@ function sanitizeRoom(room) {
     hostId: room.hostId,
     maxPlayers: room.maxPlayers,
     currentRound: room.currentRound,
-    totalRounds: room.totalRounds,
+    totalRounds: room.totalRounds || room.settings?.totalRounds || 3,
+    settings: room.settings || {
+      votingTime: 30,
+      totalRounds: room.totalRounds || 3
+    },
     askerId: room.askerId,
     askerName: asker ? asker.name : 'Asker',
     currentQuestion: room.currentQuestion,
@@ -37,6 +42,19 @@ function sanitizeRoom(room) {
 }
 
 function registerRoomHandlers(io, socket) {
+  const handleUpdateSettings = ({ roomCode, settings }) => {
+    const result = updateSettings(roomCode, socket.id, settings);
+    if (result.error) {
+      return socket.emit('room:error', { message: result.error });
+    }
+
+    const sanitized = sanitizeRoom(result.room);
+    io.to(result.room.code).emit('room:updated', sanitized);
+    io.to(result.room.code).emit('settings_updated', result.settings);
+  };
+
+  socket.on('room:update_settings', handleUpdateSettings);
+  socket.on('update_settings', handleUpdateSettings);
   socket.on('room:create', ({ playerName }) => {
     if (!playerName || !playerName.trim()) {
       return socket.emit('room:error', { message: 'Please enter your name' });

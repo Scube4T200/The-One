@@ -4,7 +4,7 @@ import TopAppBar from '../components/TopAppBar.jsx';
 export default function VotingScreen({ room, playerId, onLeave, onSubmitVote }) {
   const [selectedPlayerId, setSelectedPlayerId] = useState(null);
   const [hasVoted, setHasVoted] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(25);
+  const [timeLeft, setTimeLeft] = useState(room.settings?.votingTime || 30);
 
   const question = room.currentQuestion || {
     text: 'Who is most likely to do something wild?',
