@@ -21,9 +21,10 @@ export default function LobbyScreen({ room, playerId, onLeave, onStartGame, onUp
 
   const handleTotalRoundsChange = (rounds) => {
     if (!isHost || !onUpdateSettings) return;
+    const clampedRounds = Math.min(7, Math.max(2, rounds));
     onUpdateSettings({
       votingTime: currentVotingTime,
-      totalRounds: rounds
+      totalRounds: clampedRounds
     });
   };
 
@@ -180,24 +181,35 @@ export default function LobbyScreen({ room, playerId, onLeave, onStartGame, onUp
                   <span className="material-symbols-outlined text-sm text-[#bd00ff]">replay</span>
                   Total Rounds
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[1, 3, 5].map((rounds) => {
-                    const isActive = currentTotalRounds === rounds;
-                    return (
-                      <button
-                        key={rounds}
-                        type="button"
-                        onClick={() => handleTotalRoundsChange(rounds)}
-                        className={`h-11 rounded-xl font-mono text-sm font-black border-2 transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                          isActive
-                            ? 'bg-[#bd00ff] text-white border-[#ecb2ff] shadow-[0_0_12px_rgba(189,0,255,0.6)] scale-[1.02]'
-                            : 'bg-[#131b2e] text-[#dae2fd] border-[#514255] hover:border-[#bd00ff]/50 hover:bg-[#222a3d]'
-                        }`}
-                      >
-                        <span>{rounds} {rounds === 1 ? 'Round' : 'Rounds'}</span>
-                      </button>
-                    );
-                  })}
+                <div className="flex items-center justify-between bg-[#131b2e] border-2 border-[#514255] rounded-xl p-1.5 shadow-inner">
+                  <button
+                    type="button"
+                    onClick={() => handleTotalRoundsChange(currentTotalRounds - 1)}
+                    disabled={currentTotalRounds <= 2}
+                    aria-label="Decrease rounds"
+                    className="w-12 h-11 rounded-lg bg-[#222a3d] border-2 border-[#2d3449] hover:border-[#bd00ff] hover:bg-[#bd00ff]/20 text-[#ecb2ff] flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-[#222a3d] disabled:hover:border-[#2d3449]"
+                  >
+                    <span className="material-symbols-outlined text-2xl font-bold">remove</span>
+                  </button>
+
+                  <div className="flex flex-col items-center justify-center px-4">
+                    <span className="font-mono text-xl font-black text-[#ecb2ff] tracking-tight neon-text-glow">
+                      {currentTotalRounds} Rounds
+                    </span>
+                    <span className="text-[9px] font-mono text-[#9d8ba0] uppercase font-bold tracking-widest">
+                      (Min 2 • Max 7)
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTotalRoundsChange(currentTotalRounds + 1)}
+                    disabled={currentTotalRounds >= 7}
+                    aria-label="Increase rounds"
+                    className="w-12 h-11 rounded-lg bg-[#222a3d] border-2 border-[#2d3449] hover:border-[#bd00ff] hover:bg-[#bd00ff]/20 text-[#ecb2ff] flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-[#222a3d] disabled:hover:border-[#2d3449]"
+                  >
+                    <span className="material-symbols-outlined text-2xl font-bold">add</span>
+                  </button>
                 </div>
               </div>
             </div>

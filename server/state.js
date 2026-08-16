@@ -132,14 +132,14 @@ function updateSettings(roomCode, playerId, newSettings) {
   if (room.phase !== PHASES.LOBBY) return { error: 'Settings can only be changed in the lobby' };
 
   const validVotingTimes = [15, 30, 60];
-  const validTotalRounds = [1, 3, 5];
 
   const votingTime = validVotingTimes.includes(Number(newSettings?.votingTime))
     ? Number(newSettings.votingTime)
     : (room.settings?.votingTime || 30);
 
-  const totalRounds = validTotalRounds.includes(Number(newSettings?.totalRounds))
-    ? Number(newSettings.totalRounds)
+  const rawRounds = Number(newSettings?.totalRounds);
+  const totalRounds = Number.isInteger(rawRounds) && rawRounds >= 2 && rawRounds <= 7
+    ? rawRounds
     : (room.settings?.totalRounds || 3);
 
   room.settings = { votingTime, totalRounds };

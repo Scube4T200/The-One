@@ -4,6 +4,7 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const { registerRoomHandlers } = require('./handlers/roomHandlers');
 
+// The One - Real-time multiplayer party game server
 const app = express();
 app.use(cors({ origin: '*' }));
 
