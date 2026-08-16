@@ -2,14 +2,16 @@ import { useState } from 'react';
 import TopAppBar from '../components/TopAppBar.jsx';
 
 const SAMPLE_QUESTIONS = [
-  'Who would survive a zombie apocalypse longest?',
-  'Who is most likely to fake their own death to get out of an awkward date?',
-  'Who is always 30 minutes late to everything?',
-  'Who spends the most time looking in the mirror?',
-  'Who would accidentally start a cult?',
-  'Who has the most unhinged browser history?',
-  'Who is the secret villain of this friend group?',
-  'Who would panic first in an escape room?'
+  'Who is most likely to sleep through a final exam?',
+  'Who always carries the team in a group project?',
+  'Who survives entirely on instant ramen noodles?',
+  'Who is most likely to show up late to a 9 AM class?',
+  'Who has the worst attendance record?',
+  'Who pulls an all-nighter before every assignment deadline?',
+  'Who spends more on iced coffee and energy drinks than textbooks?',
+  'Who is most likely to forget which classroom the lecture is in?',
+  'Who would raise their hand and ask a question right as class is about to end?',
+  'Who is most likely to change their major 3 times before graduating?'
 ];
 
 export default function QuestionScreen({ room, playerId, onLeave, onSubmitQuestion }) {
@@ -90,7 +92,7 @@ export default function QuestionScreen({ room, playerId, onLeave, onSubmitQuesti
                   rows={3}
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
-                  placeholder="Who is most likely to fake their own death to get out of an awkward date?"
+                  placeholder="Who is most likely to sleep through a final exam?"
                   className="w-full bg-[#131b2e] text-[#dae2fd] font-bold text-lg rounded-xl p-4 border-4 border-[#2d3449] focus:border-[#00eefc] focus:outline-none focus:shadow-[0_0_15px_rgba(0,238,252,0.3)] resize-none transition-colors shadow-inner placeholder:text-[#514255] placeholder:font-normal"
                 />
               </div>

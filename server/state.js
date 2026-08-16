@@ -15,7 +15,7 @@ function generateRoomCode() {
   let code;
   do {
     code = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       code += chars.charAt(Math.floor(Math.random() * chars.length));
     }
   } while (rooms.has(code));
@@ -169,12 +169,17 @@ function submitVote(roomCode, voterId, targetPlayerId) {
   const room = getRoom(roomCode);
   if (!room) return { error: 'Room not found' };
   if (room.phase !== PHASES.VOTING) return { error: 'Not in voting phase' };
-  if (voterId === targetPlayerId) return { error: 'Cannot vote for yourself' };
-  if (!room.players.some(p => p.id === targetPlayerId)) return { error: 'Target player not in room' };
+  
+  // If a target player was specified, validate it
+  if (targetPlayerId) {
+    if (voterId === targetPlayerId) return { error: 'Cannot vote for yourself' };
+    if (!room.players.some(p => p.id === targetPlayerId)) return { error: 'Target player not in room' };
+  }
 
-  room.votes[voterId] = targetPlayerId;
+  // Record the vote (targetPlayerId can be null if timed out/skipped)
+  room.votes[voterId] = targetPlayerId || null;
 
-  // Check if all players have voted
+  // Check if all connected players have voted or skipped
   const totalPlayers = room.players.length;
   const votesReceived = Object.keys(room.votes).length;
 
@@ -192,13 +197,13 @@ function calculateRoundResult(room) {
 
   for (const voterId of Object.keys(room.votes)) {
     const targetId = room.votes[voterId];
-    if (voteCounts[targetId] !== undefined) {
+    if (targetId && voteCounts[targetId] !== undefined) {
       voteCounts[targetId]++;
     }
   }
 
-  const totalVotes = Object.keys(room.votes).length || 1;
-  let maxVotes = -1;
+  const totalValidVotes = Object.values(voteCounts).reduce((sum, count) => sum + count, 0);
+  let maxVotes = 0;
   for (const pId of Object.keys(voteCounts)) {
     if (voteCounts[pId] > maxVotes) {
       maxVotes = voteCounts[pId];
@@ -209,12 +214,14 @@ function calculateRoundResult(room) {
   const pointDelta = isPositive ? 1000 : -1000;
 
   const winnerIds = [];
-  room.players.forEach(p => {
-    if (voteCounts[p.id] === maxVotes && maxVotes > 0) {
-      winnerIds.push(p.id);
-      p.score = Math.max(0, p.score + pointDelta);
-    }
-  });
+  if (maxVotes > 0) {
+    room.players.forEach(p => {
+      if (voteCounts[p.id] === maxVotes) {
+        winnerIds.push(p.id);
+        p.score = Math.max(0, p.score + pointDelta);
+      }
+    });
+  }
 
   const breakdown = room.players.map(p => {
     const votes = voteCounts[p.id] || 0;
@@ -224,7 +231,7 @@ function calculateRoundResult(room) {
       name: p.name,
       avatarColor: p.avatarColor,
       votes,
-      percentage: totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0,
+      percentage: totalValidVotes > 0 ? Math.round((votes / totalValidVotes) * 100) : 0,
       pointChange: isWinner ? pointDelta : 0,
       currentScore: p.score
     };

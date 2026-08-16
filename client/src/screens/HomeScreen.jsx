@@ -2,25 +2,45 @@ import { useState, useRef } from 'react';
 
 export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
   const [playerName, setPlayerName] = useState('');
-  const [codeDigits, setCodeDigits] = useState(['', '', '', '']);
+  const [codeDigits, setCodeDigits] = useState(['', '', '', '', '']);
   const [errorMsg, setErrorMsg] = useState('');
-  const inputRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
+  const inputRefs = [useRef(null), useRef(null), useRef(null), useRef(null), useRef(null)];
 
   const fullCode = codeDigits.join('').toUpperCase();
+
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const pastedText = e.clipboardData.getData('text') || '';
+    const cleanVal = pastedText.toUpperCase().replace(/[^A-Z]/g, '');
+    if (!cleanVal) return;
+
+    const chars = cleanVal.slice(0, 5).split('');
+    const newDigits = ['', '', '', '', ''];
+    chars.forEach((ch, idx) => {
+      if (idx < 5) newDigits[idx] = ch;
+    });
+    setCodeDigits(newDigits);
+
+    // Shift focus to the last filled box or final box
+    const focusIndex = Math.min(chars.length - 1, 4);
+    if (focusIndex >= 0 && inputRefs[focusIndex]?.current) {
+      inputRefs[focusIndex].current.focus();
+    }
+  };
 
   const handleDigitChange = (index, value) => {
     const cleanVal = value.toUpperCase().replace(/[^A-Z]/g, '');
     
-    // Handle pasting a full code
+    // In case paste was captured by onChange
     if (cleanVal.length > 1) {
-      const chars = cleanVal.slice(0, 4).split('');
+      const chars = cleanVal.slice(0, 5).split('');
       const newDigits = [...codeDigits];
       chars.forEach((ch, idx) => {
-        if (idx < 4) newDigits[idx] = ch;
+        if (idx < 5) newDigits[idx] = ch;
       });
       setCodeDigits(newDigits);
-      const nextFocus = Math.min(chars.length, 3);
-      inputRefs[nextFocus].current?.focus();
+      const focusIndex = Math.min(chars.length - 1, 4);
+      inputRefs[focusIndex]?.current?.focus();
       return;
     }
 
@@ -28,14 +48,20 @@ export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
     newDigits[index] = cleanVal;
     setCodeDigits(newDigits);
 
-    if (cleanVal && index < 3) {
+    if (cleanVal && index < 4) {
       inputRefs[index + 1].current?.focus();
     }
   };
 
   const handleKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !codeDigits[index] && index > 0) {
+    if (e.key === 'Backspace') {
+      if (!codeDigits[index] && index > 0) {
+        inputRefs[index - 1].current?.focus();
+      }
+    } else if (e.key === 'ArrowLeft' && index > 0) {
       inputRefs[index - 1].current?.focus();
+    } else if (e.key === 'ArrowRight' && index < 4) {
+      inputRefs[index + 1].current?.focus();
     }
   };
 
@@ -56,8 +82,8 @@ export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
       setTimeout(() => setErrorMsg(''), 3000);
       return;
     }
-    if (fullCode.length !== 4) {
-      setErrorMsg('Please enter a 4-letter room code!');
+    if (fullCode.length !== 5) {
+      setErrorMsg('Please enter a 5-letter room code!');
       setTimeout(() => setErrorMsg(''), 3000);
       return;
     }
@@ -112,10 +138,10 @@ export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
             <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-b from-white/10 to-transparent pointer-events-none"></div>
             <label className="text-sm font-bold text-[#d4c0d7] flex items-center gap-2">
               <span className="material-symbols-outlined text-[#bd00ff]">meeting_room</span>
-              ROOM CODE
+              ROOM CODE (5 LETTERS)
             </label>
-            <div className="flex gap-3 justify-between" id="room-code-container">
-              {[0, 1, 2, 3].map((index) => (
+            <div className="flex gap-2 sm:gap-3 justify-between" id="room-code-container">
+              {[0, 1, 2, 3, 4].map((index) => (
                 <input
                   key={index}
                   ref={inputRefs[index]}
@@ -124,8 +150,9 @@ export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
                   value={codeDigits[index]}
                   onChange={(e) => handleDigitChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
-                  placeholder={['A', 'B', 'C', 'D'][index]}
-                  className="code-input-box w-1/4 aspect-square bg-[#0b1326] border-none rounded-lg text-center font-mono text-3xl font-extrabold text-[#00eefc] uppercase placeholder:text-[#2d3449] focus:ring-0"
+                  onPaste={handlePaste}
+                  placeholder={['A', 'B', 'C', 'D', 'E'][index]}
+                  className="code-input-box w-[18%] aspect-square bg-[#0b1326] border-none rounded-lg text-center font-mono text-2xl sm:text-3xl font-extrabold text-[#00eefc] uppercase placeholder:text-[#2d3449] focus:ring-0"
                 />
               ))}
             </div>

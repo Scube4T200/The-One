@@ -30,6 +30,18 @@ export default function VotingScreen({ room, playerId, onLeave, onSubmitVote }) 
     return () => clearInterval(interval);
   }, []);
 
+  // Auto-submit on timer expiration
+  useEffect(() => {
+    if (timeLeft === 0 && !hasVoted) {
+      setHasVoted(true);
+      if (selectedPlayerId && selectedPlayerId !== playerId) {
+        onSubmitVote(selectedPlayerId);
+      } else {
+        onSubmitVote(null);
+      }
+    }
+  }, [timeLeft, hasVoted, selectedPlayerId, playerId, onSubmitVote]);
+
   const handleLockIn = () => {
     if (!selectedPlayerId || selectedPlayerId === playerId || hasVoted) return;
     setHasVoted(true);

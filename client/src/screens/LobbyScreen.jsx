@@ -6,7 +6,7 @@ export default function LobbyScreen({ room, playerId, onLeave, onStartGame }) {
   const [copied, setCopied] = useState(false);
   const isHost = room.hostId === playerId;
   const canStart = isHost && room.players.length >= 2;
-  const codeChars = (room.code || 'ABCD').split('');
+  const codeChars = (room.code || 'ABCDE').split('');
 
   const copyCode = async () => {
     try {
