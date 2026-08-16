@@ -1,5 +1,12 @@
-const PHASES = { LOBBY: 'LOBBY', QUESTION: 'QUESTION', VOTING: 'VOTING', RESULT: 'RESULT' };
-const AVATAR_COLORS = ['#F59E0B', '#EF4444', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#F97316', '#06B6D4'];
+const PHASES = {
+  LOBBY: 'LOBBY',
+  QUESTION: 'QUESTION',
+  VOTING: 'VOTING',
+  RESULT: 'RESULT',
+  GAMEOVER: 'GAMEOVER'
+};
+
+const AVATAR_COLORS = ['#FF0055', '#00FFCC', '#FFCC00', '#bd00ff', '#ec4899', '#f97316', '#3b82f6', '#10b981'];
 
 const rooms = new Map();
 
@@ -22,6 +29,13 @@ function createRoom(hostId, hostName) {
     phase: PHASES.LOBBY,
     hostId,
     maxPlayers: 8,
+    currentRound: 1,
+    totalRounds: 3,
+    askerIndex: 0,
+    askerId: null,
+    currentQuestion: null,
+    votes: {},
+    roundResult: null,
     players: [
       {
         id: hostId,
@@ -77,13 +91,19 @@ function removePlayer(roomCode, playerId) {
   const playerIndex = room.players.findIndex(p => p.id === playerId);
   if (playerIndex !== -1) {
     room.players.splice(playerIndex, 1);
+    delete room.votes[playerId];
     
     if (room.players.length === 0) {
       rooms.delete(roomCode);
-    } else if (room.hostId === playerId) {
-      // Reassign host
-      room.players[0].isHost = true;
-      room.hostId = room.players[0].id;
+    } else {
+      if (room.hostId === playerId) {
+        room.players[0].isHost = true;
+        room.hostId = room.players[0].id;
+      }
+      if (room.askerId === playerId && room.phase === PHASES.QUESTION) {
+        room.askerIndex = room.askerIndex % room.players.length;
+        room.askerId = room.players[room.askerIndex].id;
+      }
     }
   }
 }
@@ -103,20 +123,159 @@ function getRoomByPlayerId(playerId) {
 
 function startGame(roomCode, playerId) {
   const room = getRoom(roomCode);
-  if (!room) {
-    return { error: 'Room not found' };
-  }
-  if (room.hostId !== playerId) {
-    return { error: 'Only the host can start the game' };
-  }
-  if (room.players.length < 2) {
-    return { error: 'Need at least 2 players to start' };
-  }
-  if (room.phase !== PHASES.LOBBY) {
-    return { error: 'Game already started' };
+  if (!room) return { error: 'Room not found' };
+  if (room.hostId !== playerId) return { error: 'Only the host can start the game' };
+  if (room.players.length < 2) return { error: 'Need at least 2 players to start' };
+  if (room.phase !== PHASES.LOBBY && room.phase !== PHASES.GAMEOVER) {
+    return { error: 'Game already in progress' };
   }
 
+  // Reset scores and set rounds
+  room.players.forEach(p => { p.score = 0; });
+  room.currentRound = 1;
+  room.totalRounds = Math.max(3, room.players.length);
+  room.askerIndex = 0;
+  room.askerId = room.players[0].id;
+  room.currentQuestion = null;
+  room.votes = {};
+  room.roundResult = null;
   room.phase = PHASES.QUESTION;
+
+  return { room };
+}
+
+function submitQuestion(roomCode, playerId, questionText, trait) {
+  const room = getRoom(roomCode);
+  if (!room) return { error: 'Room not found' };
+  if (room.phase !== PHASES.QUESTION) return { error: 'Not in question phase' };
+  if (room.askerId !== playerId) return { error: 'Only the designated asker can submit a question' };
+  if (!questionText || !questionText.trim()) return { error: 'Question cannot be empty' };
+
+  const asker = room.players.find(p => p.id === playerId);
+  room.currentQuestion = {
+    text: questionText.trim(),
+    trait: trait === 'NEGATIVE' ? 'NEGATIVE' : 'POSITIVE',
+    askerId: playerId,
+    askerName: asker ? asker.name : 'Asker'
+  };
+
+  room.votes = {};
+  room.phase = PHASES.VOTING;
+
+  return { room };
+}
+
+function submitVote(roomCode, voterId, targetPlayerId) {
+  const room = getRoom(roomCode);
+  if (!room) return { error: 'Room not found' };
+  if (room.phase !== PHASES.VOTING) return { error: 'Not in voting phase' };
+  if (voterId === targetPlayerId) return { error: 'Cannot vote for yourself' };
+  if (!room.players.some(p => p.id === targetPlayerId)) return { error: 'Target player not in room' };
+
+  room.votes[voterId] = targetPlayerId;
+
+  // Check if all players have voted
+  const totalPlayers = room.players.length;
+  const votesReceived = Object.keys(room.votes).length;
+
+  if (votesReceived >= totalPlayers) {
+    calculateRoundResult(room);
+    room.phase = PHASES.RESULT;
+  }
+
+  return { room };
+}
+
+function calculateRoundResult(room) {
+  const voteCounts = {};
+  room.players.forEach(p => { voteCounts[p.id] = 0; });
+
+  for (const voterId of Object.keys(room.votes)) {
+    const targetId = room.votes[voterId];
+    if (voteCounts[targetId] !== undefined) {
+      voteCounts[targetId]++;
+    }
+  }
+
+  const totalVotes = Object.keys(room.votes).length || 1;
+  let maxVotes = -1;
+  for (const pId of Object.keys(voteCounts)) {
+    if (voteCounts[pId] > maxVotes) {
+      maxVotes = voteCounts[pId];
+    }
+  }
+
+  const isPositive = room.currentQuestion.trait === 'POSITIVE';
+  const pointDelta = isPositive ? 1000 : -1000;
+
+  const winnerIds = [];
+  room.players.forEach(p => {
+    if (voteCounts[p.id] === maxVotes && maxVotes > 0) {
+      winnerIds.push(p.id);
+      p.score = Math.max(0, p.score + pointDelta);
+    }
+  });
+
+  const breakdown = room.players.map(p => {
+    const votes = voteCounts[p.id] || 0;
+    const isWinner = winnerIds.includes(p.id);
+    return {
+      id: p.id,
+      name: p.name,
+      avatarColor: p.avatarColor,
+      votes,
+      percentage: totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0,
+      pointChange: isWinner ? pointDelta : 0,
+      currentScore: p.score
+    };
+  }).sort((a, b) => b.votes - a.votes);
+
+  room.roundResult = {
+    question: room.currentQuestion.text,
+    trait: room.currentQuestion.trait,
+    askerName: room.currentQuestion.askerName,
+    roundNumber: room.currentRound,
+    winnerIds,
+    breakdown
+  };
+}
+
+function nextRound(roomCode, playerId) {
+  const room = getRoom(roomCode);
+  if (!room) return { error: 'Room not found' };
+  if (room.hostId !== playerId) return { error: 'Only the host can advance rounds' };
+  if (room.phase !== PHASES.RESULT) return { error: 'Not in result phase' };
+
+  if (room.currentRound >= room.totalRounds) {
+    room.phase = PHASES.GAMEOVER;
+    return { room };
+  }
+
+  room.currentRound++;
+  room.askerIndex = (room.askerIndex + 1) % room.players.length;
+  room.askerId = room.players[room.askerIndex].id;
+  room.currentQuestion = null;
+  room.votes = {};
+  room.roundResult = null;
+  room.phase = PHASES.QUESTION;
+
+  return { room };
+}
+
+function playAgain(roomCode, playerId) {
+  const room = getRoom(roomCode);
+  if (!room) return { error: 'Room not found' };
+  if (room.hostId !== playerId) return { error: 'Only the host can restart' };
+
+  room.players.forEach(p => { p.score = 0; });
+  room.currentRound = 1;
+  room.askerIndex = 0;
+  room.askerId = null;
+  room.currentQuestion = null;
+  room.votes = {};
+  room.roundResult = null;
+  room.phase = PHASES.LOBBY;
+
   return { room };
 }
 
@@ -130,5 +289,9 @@ module.exports = {
   removePlayer,
   getRoom,
   getRoomByPlayerId,
-  startGame
+  startGame,
+  submitQuestion,
+  submitVote,
+  nextRound,
+  playAgain
 };

@@ -1,99 +1,169 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 
 export default function HomeScreen({ onCreateRoom, onJoinRoom, isConnected }) {
-  const [createName, setCreateName] = useState('');
-  const [joinCode, setJoinCode] = useState('');
-  const [joinName, setJoinName] = useState('');
+  const [playerName, setPlayerName] = useState('');
+  const [codeDigits, setCodeDigits] = useState(['', '', '', '']);
+  const [errorMsg, setErrorMsg] = useState('');
+  const inputRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
+
+  const fullCode = codeDigits.join('').toUpperCase();
+
+  const handleDigitChange = (index, value) => {
+    const cleanVal = value.toUpperCase().replace(/[^A-Z]/g, '');
+    
+    // Handle pasting a full code
+    if (cleanVal.length > 1) {
+      const chars = cleanVal.slice(0, 4).split('');
+      const newDigits = [...codeDigits];
+      chars.forEach((ch, idx) => {
+        if (idx < 4) newDigits[idx] = ch;
+      });
+      setCodeDigits(newDigits);
+      const nextFocus = Math.min(chars.length, 3);
+      inputRefs[nextFocus].current?.focus();
+      return;
+    }
+
+    const newDigits = [...codeDigits];
+    newDigits[index] = cleanVal;
+    setCodeDigits(newDigits);
+
+    if (cleanVal && index < 3) {
+      inputRefs[index + 1].current?.focus();
+    }
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !codeDigits[index] && index > 0) {
+      inputRefs[index - 1].current?.focus();
+    }
+  };
 
   const handleCreate = (e) => {
     e.preventDefault();
-    if (createName.trim()) onCreateRoom(createName.trim());
+    if (!playerName.trim()) {
+      setErrorMsg('Please enter your name first!');
+      setTimeout(() => setErrorMsg(''), 3000);
+      return;
+    }
+    onCreateRoom(playerName.trim());
   };
 
   const handleJoin = (e) => {
     e.preventDefault();
-    if (joinCode.trim().length === 4 && joinName.trim()) {
-      onJoinRoom(joinCode.trim(), joinName.trim());
+    if (!playerName.trim()) {
+      setErrorMsg('Please enter your name first!');
+      setTimeout(() => setErrorMsg(''), 3000);
+      return;
     }
+    if (fullCode.length !== 4) {
+      setErrorMsg('Please enter a 4-letter room code!');
+      setTimeout(() => setErrorMsg(''), 3000);
+      return;
+    }
+    onJoinRoom(fullCode, playerName.trim());
   };
 
   return (
-    <div className="flex-1 flex items-center justify-center p-4">
-      <div className="glass-card p-8 sm:p-10 w-full max-w-md">
-        {/* Title */}
-        <div className="text-center mb-8">
-          <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight text-text-primary">
-            THE <span className="text-accent">ONE</span>
-          </h1>
-          <p className="text-text-secondary mt-2 text-sm tracking-wide">
-            Who among you is... the one?
-          </p>
-        </div>
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden bg-pattern">
+      {/* Ambient glow blobs */}
+      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[140vw] h-[140vw] md:w-[70vw] md:h-[70vw] bg-[#bd00ff] rounded-full mix-blend-screen filter blur-[120px] opacity-15 pointer-events-none -z-10"></div>
+      <div className="fixed bottom-0 right-0 w-[90vw] h-[90vw] md:w-[50vw] md:h-[50vw] bg-[#00eefc] rounded-full mix-blend-screen filter blur-[120px] opacity-15 pointer-events-none -z-10"></div>
 
-        {/* Create Game */}
-        <form onSubmit={handleCreate} className="space-y-3">
-          <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wider">
-            Create a new game
+      <main className="w-full max-w-[540px] flex flex-col gap-6 z-10 my-auto">
+        {/* Header Section */}
+        <header className="text-center flex flex-col items-center gap-3">
+          <h1 className="font-extrabold text-6xl sm:text-7xl text-[#bd00ff] tracking-tighter italic logo-glow select-none">
+            THE ONE
+          </h1>
+          <div className="bg-[#dae2fd] text-[#0b1326] font-mono text-xs font-black py-1.5 px-4 rounded-full inline-block transform -rotate-2 border-2 border-[#0b1326] shadow-[4px_4px_0_0_#bd00ff]">
+            The only game that matters. Probably.
+          </div>
+        </header>
+
+        {/* Local Error Alert */}
+        {errorMsg && (
+          <div className="bg-[#93000a] text-[#ffdad6] border-2 border-[#ffb4ab] px-4 py-2.5 rounded-xl text-center text-xs font-mono font-bold animate-scale-up shadow-lg">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Player Name Input Section */}
+        <section className="flex flex-col gap-2 bg-[#171f33] p-5 rounded-xl border-4 border-[#2d3449] shadow-[0_8px_0_0_#131b2e] relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-b from-white/10 to-transparent pointer-events-none"></div>
+          <label className="text-sm font-bold text-[#d4c0d7] flex items-center gap-2" htmlFor="player-name">
+            <span className="material-symbols-outlined text-[#00eefc]">person</span>
+            WHO ARE YOU?
           </label>
           <input
-            id="create-name-input"
+            id="player-name"
             type="text"
-            placeholder="Your name"
-            value={createName}
-            onChange={(e) => setCreateName(e.target.value)}
+            placeholder="Enter your name"
+            value={playerName}
+            onChange={(e) => setPlayerName(e.target.value)}
             maxLength={16}
-            className="w-full bg-surface-lighter text-text-primary placeholder-text-muted rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 border border-border transition-all"
+            className="w-full h-14 bg-[#0b1326] border-2 border-[#514255] rounded-lg px-4 font-bold text-xl text-[#dae2fd] placeholder:text-[#514255] focus:border-[#00eefc] focus:outline-none focus:shadow-[0_0_15px_rgba(0,238,252,0.4)] transition-all font-mono"
           />
+        </section>
+
+        {/* Join Game Section */}
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 bg-[#171f33] p-5 rounded-xl border-4 border-[#2d3449] shadow-[0_8px_0_0_#131b2e] relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-b from-white/10 to-transparent pointer-events-none"></div>
+            <label className="text-sm font-bold text-[#d4c0d7] flex items-center gap-2">
+              <span className="material-symbols-outlined text-[#bd00ff]">meeting_room</span>
+              ROOM CODE
+            </label>
+            <div className="flex gap-3 justify-between" id="room-code-container">
+              {[0, 1, 2, 3].map((index) => (
+                <input
+                  key={index}
+                  ref={inputRefs[index]}
+                  type="text"
+                  maxLength={1}
+                  value={codeDigits[index]}
+                  onChange={(e) => handleDigitChange(index, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(index, e)}
+                  placeholder={['A', 'B', 'C', 'D'][index]}
+                  className="code-input-box w-1/4 aspect-square bg-[#0b1326] border-none rounded-lg text-center font-mono text-3xl font-extrabold text-[#00eefc] uppercase placeholder:text-[#2d3449] focus:ring-0"
+                />
+              ))}
+            </div>
+          </div>
+
           <button
-            id="create-room-btn"
-            type="submit"
-            disabled={!createName.trim() || !isConnected}
-            className="w-full bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed text-surface font-bold rounded-xl px-4 py-3 text-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            id="join-game-btn"
+            type="button"
+            onClick={handleJoin}
+            disabled={!isConnected}
+            className="neo-button-primary w-full h-16 bg-[#bd00ff] text-white rounded-xl font-extrabold text-xl border-4 border-[#520071] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Create Room
+            <span>JOIN GAME</span>
+            <span className="material-symbols-outlined text-2xl">login</span>
           </button>
-        </form>
+        </section>
 
         {/* Divider */}
-        <div className="flex items-center gap-4 my-6">
-          <div className="flex-1 h-px bg-border"></div>
-          <span className="text-text-muted text-xs font-medium uppercase tracking-widest">or</span>
-          <div className="flex-1 h-px bg-border"></div>
+        <div className="flex items-center gap-4 py-1">
+          <div className="h-[2px] bg-[#2d3449] flex-grow"></div>
+          <span className="font-mono text-xs text-[#9d8ba0] font-black uppercase tracking-widest">OR</span>
+          <div className="h-[2px] bg-[#2d3449] flex-grow"></div>
         </div>
 
-        {/* Join Game */}
-        <form onSubmit={handleJoin} className="space-y-3">
-          <label className="block text-xs font-semibold text-text-secondary uppercase tracking-wider">
-            Join a game
-          </label>
-          <input
-            id="join-code-input"
-            type="text"
-            placeholder="ROOM CODE"
-            value={joinCode}
-            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
-            maxLength={4}
-            className="w-full bg-surface-lighter text-text-primary placeholder-text-muted rounded-xl px-4 py-3 text-sm text-center font-mono tracking-[0.3em] uppercase focus:outline-none focus:ring-2 focus:ring-accent/50 border border-border transition-all"
-          />
-          <input
-            id="join-name-input"
-            type="text"
-            placeholder="Your name"
-            value={joinName}
-            onChange={(e) => setJoinName(e.target.value)}
-            maxLength={16}
-            className="w-full bg-surface-lighter text-text-primary placeholder-text-muted rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 border border-border transition-all"
-          />
+        {/* Host Game Section */}
+        <section>
           <button
-            id="join-room-btn"
-            type="submit"
-            disabled={joinCode.trim().length !== 4 || !joinName.trim() || !isConnected}
-            className="w-full bg-surface-lighter hover:bg-surface-light border border-border disabled:opacity-40 disabled:cursor-not-allowed text-text-primary font-bold rounded-xl px-4 py-3 text-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            id="host-game-btn"
+            type="button"
+            onClick={handleCreate}
+            disabled={!isConnected}
+            className="neo-button-secondary w-full h-16 bg-[#00eefc] text-[#00363a] rounded-xl font-extrabold text-xl border-4 border-[#004f54] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Join Room
+            <span className="material-symbols-outlined text-2xl">add_circle</span>
+            <span>HOST NEW GAME</span>
           </button>
-        </form>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }

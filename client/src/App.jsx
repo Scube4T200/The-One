@@ -2,10 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSocket } from './context/SocketContext.jsx';
 import HomeScreen from './screens/HomeScreen.jsx';
 import LobbyScreen from './screens/LobbyScreen.jsx';
+import QuestionScreen from './screens/QuestionScreen.jsx';
+import VotingScreen from './screens/VotingScreen.jsx';
+import ResultScreen from './screens/ResultScreen.jsx';
+import GameOverScreen from './screens/GameOverScreen.jsx';
 
 export default function App() {
   const { socket, isConnected } = useSocket();
-  const [screen, setScreen] = useState('home');
   const [roomData, setRoomData] = useState(null);
   const [error, setError] = useState(null);
 
@@ -14,18 +17,16 @@ export default function App() {
 
     const onRoomUpdated = (room) => {
       setRoomData(room);
-      setScreen('lobby');
       setError(null);
     };
 
     const onRoomLeft = () => {
       setRoomData(null);
-      setScreen('home');
     };
 
     const onRoomError = ({ message }) => {
       setError(message);
-      setTimeout(() => setError(null), 4000);
+      setTimeout(() => setError(null), 4500);
     };
 
     socket.on('room:updated', onRoomUpdated);
@@ -52,6 +53,7 @@ export default function App() {
   const handleLeaveRoom = useCallback(() => {
     if (!socket || !isConnected) return;
     socket.emit('room:leave');
+    setRoomData(null);
   }, [socket, isConnected]);
 
   const handleStartGame = useCallback(() => {
@@ -59,36 +61,104 @@ export default function App() {
     socket.emit('room:start', { roomCode: roomData.code });
   }, [socket, isConnected, roomData]);
 
+  const handleSubmitQuestion = useCallback((questionText, trait) => {
+    if (!socket || !isConnected || !roomData) return;
+    socket.emit('game:submit_question', {
+      roomCode: roomData.code,
+      questionText,
+      trait
+    });
+  }, [socket, isConnected, roomData]);
+
+  const handleSubmitVote = useCallback((targetPlayerId) => {
+    if (!socket || !isConnected || !roomData) return;
+    socket.emit('game:submit_vote', {
+      roomCode: roomData.code,
+      targetPlayerId
+    });
+  }, [socket, isConnected, roomData]);
+
+  const handleNextRound = useCallback(() => {
+    if (!socket || !isConnected || !roomData) return;
+    socket.emit('game:next_round', {
+      roomCode: roomData.code
+    });
+  }, [socket, isConnected, roomData]);
+
+  const handlePlayAgain = useCallback(() => {
+    if (!socket || !isConnected || !roomData) return;
+    socket.emit('game:play_again', {
+      roomCode: roomData.code
+    });
+  }, [socket, isConnected, roomData]);
+
   return (
-    <div className="bg-game min-h-screen flex flex-col">
+    <div className="bg-[#0b1326] min-h-screen text-[#dae2fd] flex flex-col font-sans">
       {/* Connection status indicator */}
       {!isConnected && (
-        <div className="fixed top-0 left-0 right-0 bg-danger/90 text-white text-center py-2 text-sm font-medium z-50">
-          Connecting to server...
+        <div className="fixed top-0 left-0 right-0 bg-[#93000a] text-white text-center py-2 text-xs font-mono font-bold z-50 shadow-md">
+          ⚠️ Connecting to server...
         </div>
       )}
 
-      {/* Error toast */}
+      {/* Error toast banner */}
       {error && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 bg-danger/90 backdrop-blur-sm text-white px-6 py-3 rounded-xl text-sm font-medium z-50 animate-slide-up shadow-lg">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 bg-[#93000a] text-white px-6 py-3 rounded-xl text-xs font-mono font-bold z-50 animate-scale-up shadow-2xl border-2 border-[#ffb4ab]">
           {error}
         </div>
       )}
 
-      {/* Screens */}
-      {screen === 'home' && (
+      {/* Screens Routing based on Room Phase */}
+      {!roomData && (
         <HomeScreen
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
           isConnected={isConnected}
         />
       )}
-      {screen === 'lobby' && roomData && (
+
+      {roomData && roomData.phase === 'LOBBY' && (
         <LobbyScreen
           room={roomData}
           playerId={socket?.id}
           onLeave={handleLeaveRoom}
           onStartGame={handleStartGame}
+        />
+      )}
+
+      {roomData && roomData.phase === 'QUESTION' && (
+        <QuestionScreen
+          room={roomData}
+          playerId={socket?.id}
+          onLeave={handleLeaveRoom}
+          onSubmitQuestion={handleSubmitQuestion}
+        />
+      )}
+
+      {roomData && roomData.phase === 'VOTING' && (
+        <VotingScreen
+          room={roomData}
+          playerId={socket?.id}
+          onLeave={handleLeaveRoom}
+          onSubmitVote={handleSubmitVote}
+        />
+      )}
+
+      {roomData && roomData.phase === 'RESULT' && (
+        <ResultScreen
+          room={roomData}
+          playerId={socket?.id}
+          onLeave={handleLeaveRoom}
+          onNextRound={handleNextRound}
+        />
+      )}
+
+      {roomData && roomData.phase === 'GAMEOVER' && (
+        <GameOverScreen
+          room={roomData}
+          playerId={socket?.id}
+          onLeave={handleLeaveRoom}
+          onPlayAgain={handlePlayAgain}
         />
       )}
     </div>
